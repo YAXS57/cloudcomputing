@@ -1,0 +1,138 @@
+// Local development schema (SQLite).
+// Production tetap menggunakan prisma/schema.prisma (PostgreSQL untuk Railway).
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/local-client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  password      String
+  role          String         @default("STUDENT") // TEACHER | STUDENT
+  nimNip        String?
+  department    String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  coursesTaught Course[]       @relation("TeacherCourses")
+  enrollments   Enrollment[]
+  submissions   Submission[]
+  announcements Announcement[]
+}
+
+model Course {
+  id            String         @id @default(cuid())
+  code          String
+  title         String
+  description   String
+  semester      String
+  credits       Int            @default(3)
+  schedule      String?
+  enrollCode    String         @unique
+  color         String         @default("navy")
+  teacherId     String
+  teacher       User           @relation("TeacherCourses", fields: [teacherId], references: [id], onDelete: Cascade)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  enrollments   Enrollment[]
+  modules       CourseModule[]
+  materials     Material[]
+  assignments   Assignment[]
+  announcements Announcement[]
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  courseId   String
+  studentId  String
+  enrolledAt DateTime @default(now())
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student    User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, studentId])
+}
+
+model CourseModule {
+  id          String       @id @default(cuid())
+  courseId    String
+  weekNumber  Int
+  title       String
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  materials   Material[]
+  assignments Assignment[]
+
+  @@unique([courseId, weekNumber])
+}
+
+model Material {
+  id          String        @id @default(cuid())
+  courseId    String
+  moduleId    String?
+  title       String
+  description String?
+  type        String        @default("FILE") // FILE | LINK | VIDEO
+  fileUrl     String
+  fileName    String?
+  createdAt   DateTime      @default(now())
+
+  course      Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  module      CourseModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  courseId  String
+  authorId  String
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Assignment {
+  id          String        @id @default(cuid())
+  courseId    String
+  moduleId    String?
+  title       String
+  description String
+  deadline    DateTime
+  maxScore    Float         @default(100)
+  weight      Float?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  course      Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  module      CourseModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  submissions Submission[]
+}
+
+model Submission {
+  id           String     @id @default(cuid())
+  assignmentId String
+  studentId    String
+  fileUrl      String
+  fileName     String
+  note         String?
+  submittedAt  DateTime   @default(now())
+  grade        Float?
+  feedback     String?
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+}
+
